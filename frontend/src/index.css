@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sage: rgb(119, 136, 115);
+  --color-sage-light: rgb(161, 188, 152);
+  --color-tan: rgb(220, 207, 192);
+  --color-cream: rgb(253, 246, 237);
+}
