@@ -1,80 +1,95 @@
-// src/pages/SearchResults.jsx
-//
-// WHY THIS FILE EXISTS:
-// This is the vendor's core screen — the entire price-transparency feature
-// lives here. Right now it reads from dummyListings.js. In Week 2, the only
-// change will be replacing the dummy import with a fetch call — the filtering,
-// sorting, and rendering logic below stays as-is.
 
-import { useState, useMemo } from "react";
-import dummyListings from "../data/dummyListings";
+import { useState, useEffect } from "react";
+import { listingsAPI, ordersAPI } from "../services/api";
 import ListingCard from "../components/ListingCard";
+import { toggleSavedListing } from "./SavedListings";
 
 export default function SearchResults() {
-  const [searchTerm, setSearchTerm] = useState("Onion");
-  const [sortBy, setSortBy] = useState("price"); // "price" | "recent"
+  const [searchTerm, setSearchTerm] = useState("");
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const results = useMemo(() => {
-    let filtered = dummyListings.filter((listing) =>
-      listing.itemName.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      fetchListings();
+    }, 400);
 
-    if (sortBy === "price") {
-      filtered = [...filtered].sort((a, b) => a.pricePerUnit - b.pricePerUnit);
-    } else if (sortBy === "recent") {
-      filtered = [...filtered].sort(
-        (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)
-      );
+    return () => clearTimeout(timeoutId); // cancel the pending call if the user keeps typing
+  }, [searchTerm]);
+
+  async function fetchListings() {
+    setLoading(true);
+    setError("");
+    try {
+      const params = searchTerm ? { item: searchTerm } : {};
+      const data = await listingsAPI.search(params);
+      setResults(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
+  }
 
-    return filtered;
-  }, [searchTerm, sortBy]);
+async function handleOrderClick(listing, quantity) {
+    try {
+      await ordersAPI.place({ listingId: listing._id, quantity });
+      // Refresh search results so the quantityAvailable reflects the new order.
+      await fetchListings();
+    } catch (err) {
+      alert(err.message); // simple for now — could be replaced with inline error UI later
+      throw err; // re-throw so ListingCard's finally block still resets `submitting`
+    }
+  }
 
-  function handleOrderClick(listing) {
-    alert(`Order flow for "${listing.itemName}" from ${listing.supplierName} — wire this to the backend in Week 2.`);
+  function handleSaveClick(listing) {
+    toggleSavedListing(listing);
   }
 
   return (
-    <div className="min-h-screen bg-cream px-4 py-6">
-      <div className="max-w-2xl mx-auto">
-        <h1 className="text-2xl font-bold text-sage mb-4">
-          Find raw materials near you
-        </h1>
+    <div className="px-6 py-6 max-w-2xl mx-auto">
+      <h1 className="text-2xl font-bold text-sage mb-4">
+        Find raw materials near you
+      </h1>
 
-        <div className="flex gap-2 mb-6">
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search item, e.g. Onion"
-            className="flex-1 px-4 py-2 rounded-lg border border-tan bg-white text-sage focus:outline-none focus:ring-2 focus:ring-sage-light"
-          />
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-tan bg-white text-sage"
-          >
-            <option value="price">Lowest price</option>
-            <option value="recent">Most recent</option>
-          </select>
+      <input
+        type="text"
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        placeholder="Search item, e.g. Onion"
+        className="w-full px-4 py-2 rounded-lg border border-tan bg-white text-sage focus:outline-none focus:ring-2 focus:ring-sage-light mb-6"
+      />
+
+      {error && (
+        <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-4">
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <p className="text-sage/70 text-center mt-12">Searching...</p>
+      ) : results.length === 0 ? (
+        <p className="text-sage/70 text-center mt-12">
+          {searchTerm
+            ? `No suppliers found for "${searchTerm}".`
+            : "No listings yet — check back soon, or try a search."}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {results.map((listing) => (
+            <ListingCard
+              key={listing._id}
+              listing={{
+                ...listing,
+                supplierName: listing.supplierId?.name || "Supplier",
+              }}
+              onOrderClick={handleOrderClick}
+              onSaveClick={handleSaveClick}
+            />
+          ))}
         </div>
-
-        {results.length === 0 ? (
-          <p className="text-sage/70 text-center mt-12">
-            No suppliers found for "{searchTerm}". Try another item.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {results.map((listing) => (
-              <ListingCard
-                key={listing._id}
-                listing={listing}
-                onOrderClick={handleOrderClick}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

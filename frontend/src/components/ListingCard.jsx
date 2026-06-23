@@ -1,9 +1,5 @@
-// src/components/ListingCard.jsx
-//
-// WHY THIS FILE EXISTS:
-// One listing = one card. This is a "dumb" presentational component — it only
-// receives data via props and renders it. This separation means you can reuse
-// this exact card on a supplier's "my listings" page later without rewriting it.
+
+import { useState } from "react";
 
 function timeAgo(dateString) {
   const diffMs = Date.now() - new Date(dateString).getTime();
@@ -14,8 +10,24 @@ function timeAgo(dateString) {
   return `Updated ${diffDays}d ago`;
 }
 
-export default function ListingCard({ listing, onOrderClick }) {
+export default function ListingCard({ listing, onOrderClick, onSaveClick }) {
+  const [isOrdering, setIsOrdering] = useState(false);
+  const [quantity, setQuantity] = useState(1);
+  const [submitting, setSubmitting] = useState(false);
+
   const isOutOfStock = listing.quantityAvailable === 0;
+  const totalPrice = (quantity * listing.pricePerUnit).toFixed(2);
+
+  async function handleConfirm() {
+    setSubmitting(true);
+    try {
+      await onOrderClick(listing, quantity);
+      setIsOrdering(false);
+      setQuantity(1);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="bg-cream border border-tan rounded-xl p-4 shadow-sm flex flex-col gap-2">
@@ -26,9 +38,20 @@ export default function ListingCard({ listing, onOrderClick }) {
           </h3>
           <p className="text-sm text-sage/70">{listing.area}</p>
         </div>
-        <span className="text-xs text-sage-light bg-sage/10 px-2 py-1 rounded-full">
-          {timeAgo(listing.updatedAt)}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-sage-light bg-sage/10 px-2 py-1 rounded-full">
+            {timeAgo(listing.updatedAt)}
+          </span>
+          {onSaveClick && (
+            <button
+              onClick={() => onSaveClick(listing)}
+              className="text-sage-light hover:text-sage text-lg"
+              aria-label="Save listing"
+            >
+              ☆
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex items-end justify-between mt-2">
@@ -45,17 +68,78 @@ export default function ListingCard({ listing, onOrderClick }) {
         </span>
       </div>
 
-      <button
-        onClick={() => onOrderClick(listing)}
-        disabled={isOutOfStock}
-        className={`mt-3 w-full py-2 rounded-lg font-medium transition-colors ${
-          isOutOfStock
-            ? "bg-tan text-sage/50 cursor-not-allowed"
-            : "bg-sage text-cream hover:bg-sage-light"
-        }`}
-      >
-        {isOutOfStock ? "Unavailable" : "Order now"}
-      </button>
+      {isOrdering ? (
+        <div className="mt-3 bg-tan/30 border border-tan rounded-lg p-3 flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <label className="text-sm text-sage font-medium">
+              Quantity ({listing.unit})
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                className="w-8 h-8 rounded-lg bg-sage text-cream font-bold"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min="1"
+                max={listing.quantityAvailable}
+                value={quantity}
+                onChange={(e) =>
+                  setQuantity(
+                    Math.min(
+                      listing.quantityAvailable,
+                      Math.max(1, Number(e.target.value))
+                    )
+                  )
+                }
+                className="w-14 text-center px-2 py-1 rounded-lg border border-tan bg-white text-sage"
+              />
+              <button
+                onClick={() =>
+                  setQuantity((q) => Math.min(listing.quantityAvailable, q + 1))
+                }
+                className="w-8 h-8 rounded-lg bg-sage text-cream font-bold"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <p className="text-sm text-sage/70">
+            Total: <span className="font-semibold text-sage">₹{totalPrice}</span>
+          </p>
+
+          <div className="flex gap-2">
+            <button
+              onClick={() => setIsOrdering(false)}
+              className="flex-1 py-2 rounded-lg border border-tan text-sage text-sm font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleConfirm}
+              disabled={submitting}
+              className="flex-1 py-2 rounded-lg bg-sage text-cream text-sm font-medium hover:bg-sage-light disabled:opacity-60"
+            >
+              {submitting ? "Placing..." : "Confirm order"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          onClick={() => setIsOrdering(true)}
+          disabled={isOutOfStock}
+          className={`mt-3 w-full py-2 rounded-lg font-medium transition-colors ${
+            isOutOfStock
+              ? "bg-tan text-sage/50 cursor-not-allowed"
+              : "bg-sage text-cream hover:bg-sage-light"
+          }`}
+        >
+          {isOutOfStock ? "Unavailable" : "Order now"}
+        </button>
+      )}
     </div>
   );
 }
