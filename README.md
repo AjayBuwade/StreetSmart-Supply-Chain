@@ -146,10 +146,6 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`
-
----
-
 ## 🔑 Key Technical Decisions
 
 ### Price Snapshotting
@@ -172,7 +168,7 @@ The `area` field is copied directly onto each listing (from the supplier's profi
 ## 👥 Team
 
 | Name                                | Role |
-| :--- -----------------------| :------------------------------------------------------|
+
 | **Ajay Buwade**             | Full-stack architecture, backend API |
 | **Chandrashekhar Dhobare**  | Supplier dashboard UI |
 | **Richa Biswas**            | Vendor dashboard UI |
